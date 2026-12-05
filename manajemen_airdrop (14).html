@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manajemen Airdrop</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .drag-over-target {
+      outline: 2px dashed #6366f1;
+      outline-offset: -2px;
+      background-color: rgba(99, 102, 241, 0.06);
+    }
+    .dragging-row {
+      opacity: 0.45;
+    }
+    tr.row-drop-before td {
+      box-shadow: inset 0 2px 0 0 #6366f1;
+    }
+    tr.row-drop-after td {
+      box-shadow: inset 0 -2px 0 0 #6366f1;
+    }
+    .sub-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.125rem;
+      border: 1px solid #e2e8f0;
+      background-color: #f8fafc;
+      border-radius: 9999px;
+      padding: 1px 5px;
+      max-width: 100%;
+      transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    }
+    .sub-pill:hover {
+      border-color: #a5b4fc;
+      background-color: #ffffff;
+    }
+    .sub-pill:focus-within {
+      border-color: #6366f1;
+      background-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+    }
+    .cell-input {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0.375rem;
+      text-overflow: ellipsis;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .sub-pill .cell-input:hover,
+    .sub-pill .cell-input:focus {
+      border-color: transparent;
+      background-color: transparent;
+      box-shadow: none;
+    }
+    .cell-input.is-marquee {
+      text-overflow: clip;
+    }
+    .cell-input:focus {
+      outline: none;
+      text-overflow: clip;
+    }
+    ::-webkit-scrollbar { height: 6px; width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="w-full px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+          <i data-lucide="rocket" class="w-4 h-4"></i>
+        </div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Manajemen Airdrop</h1>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnExportJson" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Ekspor</span>
+        </button>
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition cursor-pointer">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Impor</span>
+          <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btnResetDemo" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition" title="Kembalikan data awal">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Reset</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full px-4 sm:px-6 pt-3.5 pb-14 space-y-3">
+
+    <!-- SECTION 1: WALLET & FILTER (Compact Unified Bar) -->
+    <section class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+      <div class="px-4 py-2.5 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="p-1.5 rounded-lg bg-white/10 shrink-0">
+            <i data-lucide="wallet" class="w-4 h-4 text-indigo-300"></i>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <h2 id="activeWalletTitle" class="text-base sm:text-lg font-bold text-white truncate">-</h2>
+            <button id="btnCopyAddress" type="button" class="hidden items-center gap-1 text-[11px] font-mono bg-white/10 hover:bg-white/20 text-slate-200 px-2 py-0.5 rounded-md transition shrink-0" title="Salin alamat wallet">
+              <span id="activeWalletAddress"></span>
+              <i data-lucide="copy" class="w-3 h-3"></i>
+            </button>
+            <div id="walletStats" class="hidden md:flex items-center gap-2 text-[11px] text-slate-300 ml-2 pl-2.5 border-l border-white/15 shrink-0"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btnEditWallet" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-white/10 hover:bg-white/20 text-white rounded-md transition">
+            <i data-lucide="pencil" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">Edit</span>
+          </button>
+          <button id="btnDeleteWallet" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 rounded-md transition">
+            <i data-lucide="trash-2" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">Hapus</span>
+          </button>
+          <button id="btnAddWallet" type="button" class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-indigo-500 hover:bg-indigo-400 text-white rounded-md shadow-xs transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Tambah Wallet</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Unified Wallet Tabs + Search & Filter -->
+      <div class="px-4 py-2 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+        <div id="walletTabs" class="flex items-center gap-1.5 overflow-x-auto"></div>
+        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-48">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="searchInput" type="text" placeholder="Cari airdrop..." class="w-full pl-8 pr-2.5 py-1 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+          <select id="filterType" class="px-2.5 py-1 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua Tipe</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: UNIFIED COLUMN TABS & ACTIVE TABLE -->
+    <section class="bg-white border border-slate-200 rounded-xl shadow-xs">
+      <div class="px-4 py-2 bg-slate-50/80 border-b border-slate-200 rounded-t-xl flex flex-wrap items-center justify-between gap-2">
+        <div id="columnPills" class="flex items-center gap-1.5 flex-wrap"></div>
+        <div id="activeColActions" class="flex items-center gap-1.5 flex-wrap"></div>
+      </div>
+      <div id="columnsContainer"></div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: Tambah / Edit Wallet -->
+  <div id="modalWallet" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modalWalletTitle" class="text-base font-bold text-slate-900">Tambah Wallet</h3>
+        <button type="button" data-close-modal="modalWallet" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formWallet" class="p-5 space-y-4">
+        <input type="hidden" id="walletIdInput" />
+        <div>
+          <label for="walletNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Nama Wallet <span class="text-rose-500">*</span></label>
+          <input id="walletNameInput" type="text" required placeholder="Contoh: Wallet Utama EVM, Phantom Solana, Burner 1" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="walletAddressInput" class="block text-xs font-semibold text-slate-700 mb-1">Alamat / Catatan Wallet (Opsional)</label>
+          <input id="walletAddressInput" type="text" placeholder="Contoh: 0x71C...89A atau catatan singkat" class="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modalWallet" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">Simpan Wallet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Tambah / Edit Kolom -->
+  <div id="modalColumn" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modalColumnTitle" class="text-base font-bold text-slate-900">Tambah Kolom</h3>
+        <button type="button" data-close-modal="modalColumn" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formColumn" class="p-5 space-y-4">
+        <input type="hidden" id="columnIdInput" />
+        <div>
+          <label for="columnNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Nama Kolom <span class="text-rose-500">*</span></label>
+          <input id="columnNameInput" type="text" required placeholder="Contoh: Eligible, Sampah, Prioritas Tinggi, Arsip 2026" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="columnKindInput" class="block text-xs font-semibold text-slate-700 mb-1">Jenis Kolom</label>
+          <select id="columnKindInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="custom">Kolom Aktif / Kustom</option>
+            <option value="archive">Kolom Arsip</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modalColumn" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">Simpan Kolom</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Edit / Atur Link -->
+  <div id="modalLink" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Atur Link</h3>
+        <button type="button" data-close-modal="modalLink" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formLink" class="p-5 space-y-4">
+        <input type="hidden" id="linkModalTargetInput" />
+        <div>
+          <label for="linkModalUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">URL Link</label>
+          <input id="linkModalUrlInput" type="text" placeholder="https://..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="linkModalModeInput" class="block text-xs font-semibold text-slate-700 mb-1">Mode Ikon Klik Kiri</label>
+          <select id="linkModalModeInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="open">Buka Web (External Link)</option>
+            <option value="copy">Salin Link (Copy)</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <button id="btnLinkModalDelete" type="button" class="px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition">Hapus Link</button>
+          <div class="flex gap-2">
+            <button type="button" data-close-modal="modalLink" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">Simpan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Konfirmasi Hapus -->
+  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="p-2 rounded-full bg-rose-100 text-rose-600 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+        <button id="btnConfirmOk" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'airdrop_manager_state_v4';
+    const TYPE_OPTIONS = ['Testnet', 'Mainnet', 'Retroactive', 'Node', 'Task / Social', 'DePIN', 'Staking'];
+    const STATUS_OPTIONS = ['Aktif', 'Dikerjakan', 'Menunggu Claim', 'Selesai', 'Skip'];
+
+    const ROW_FIELD_META = [
+      { key: 'names', label: 'Nama Airdrop', placeholder: 'Nama...', defaultVal: '' },
+      { key: 'descriptions', label: 'Deskripsi', placeholder: 'Deskripsi...', defaultVal: '' },
+      { key: 'types', label: 'Tipe', placeholder: 'Tipe...', defaultVal: 'Testnet' },
+      { key: 'statuses', label: 'Status', placeholder: 'Status...', defaultVal: 'Aktif' }
+    ];
+
+    const ICONS = {
+      wallet: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>',
+      plus: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+      plusSm: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+      x: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+      xMd: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+      copy: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+      ext: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+      grip: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>',
+      chevDown: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+      chevRight: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+      chevDownMd: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+      chevRightMd: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+      arrowUp: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>',
+      arrowDown: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>',
+      pencil: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>',
+      trash: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+      eye: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>',
+      eyeOff: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>',
+      eyeOffSm: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>',
+      reset: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>'
+    };
+
+    let _measureCtx = null;
+    function syncInputWidth(input) {
+      if (!input) return;
+      if (!_measureCtx) {
+        const c = document.createElement('canvas');
+        _measureCtx = c.getContext('2d');
+      }
+      const isBold = input.classList.contains('font-semibold');
+      _measureCtx.font = `${isBold ? '600' : '400'} 13px Inter, system-ui, sans-serif`;
+      const textW = _measureCtx.measureText(input.value || '').width;
+      const maxW = Number(input.dataset.maxW) || 120;
+      const targetW = Math.min(maxW, Math.max(22, Math.ceil(textW) + 14));
+      input.style.width = targetW + 'px';
+    }
+
+    function syncAllInputWidths() {
+      document.querySelectorAll('input.cell-input[data-max-w]').forEach(syncInputWidth);
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function getDefaultState() {
+      const w1 = 'w_utama';
+      const w2 = 'w_solana';
+      const cDefault = 'col_utama';
+      const cArchive = 'col_arsip';
+
+      return {
+        activeWalletId: w1,
+        activeColumnId: cDefault,
+        hiddenFields: { names: false, descriptions: false, types: false, statuses: false, links: false },
+        linkModes: {},
+        wallets: [
+          { id: w1, name: 'Wallet Utama (EVM)', address: '0x71C...9A4E' },
+          { id: w2, name: 'Wallet Solana', address: '7xKp...4mQz' }
+        ],
+        columns: [
+          { id: cDefault, name: 'Utama (Default)', kind: 'default', isDefault: true, collapsed: false },
+          { id: cArchive, name: 'Arsip', kind: 'archive', isDefault: false, collapsed: false }
+        ],
+        airdrops: [
+          {
+            id: 'a_1',
+            walletId: w1,
+            columnId: cDefault,
+            expanded: false,
+            activeSubId: 'sub_1_2',
+            subRows: [
+              {
+                id: 'sub_1_1',
+                label: 'Sesi 1: Waitlist',
+                names: ['Monad'],
+                descriptions: ['Daftar waitlist & verifikasi Discord'],
+                types: ['Waitlist'],
+                statuses: [{ checked: true, label: 'Done' }],
+                links: ['https://monad.xyz']
+              },
+              {
+                id: 'sub_1_2',
+                label: 'Sesi 2: Testnet',
+                names: ['Monad Testnet'],
+                descriptions: ['Klaim faucet harian & swap DEX', 'Target 50 tx minggu ini'],
+                types: ['Testnet'],
+                statuses: [{ checked: false, label: 'Harian', timerMode: 'utc', timerValue: 0, resetAt: null }],
+                links: ['https://testnet.monad.xyz']
+              }
+            ]
+          },
+          {
+            id: 'a_2',
+            walletId: w1,
+            columnId: cDefault,
+            expanded: false,
+            activeSubId: 'sub_2_1',
+            subRows: [
+              {
+                id: 'sub_2_1',
+                label: 'Sesi 1',
+                names: ['Abstract Mainnet'],
+                descriptions: ['Bridge ETH & kumpulkan XP mingguan'],
+                types: ['Mainnet', 'Retroactive'],
+                statuses: [{ checked: true, label: 'Done' }],
+                links: ['https://www.abs.xyz']
+              }
+            ]
+          },
+          {
+            id: 'a_3',
+            walletId: w1,
+            columnId: cDefault,
+            expanded: false,
+            activeSubId: 'sub_3_1',
+            subRows: [
+              {
+                id: 'sub_3_1',
+                label: 'Sesi 1',
+                names: ['Sahara AI'],
+                descriptions: ['Quest data labeling', 'Check-in portal harian', 'Role Discord kontributor'],
+                types: ['Task / Social'],
+                statuses: [{ checked: false, label: 'Faucet', timerMode: 'hours', timerValue: 1, resetAt: null }],
+                links: ['https://saharalabs.ai']
+              }
+            ]
+          },
+          {
+            id: 'a_4',
+            walletId: w1,
+            columnId: cArchive,
+            expanded: false,
+            activeSubId: 'sub_4_1',
+            subRows: [
+              {
+                id: 'sub_4_1',
+                label: 'Sesi 1',
+                names: ['Scroll Canvas'],
+                descriptions: ['Snapshot season 1 selesai'],
+                types: ['Retroactive'],
+                statuses: [{ checked: true, label: 'Claimed' }],
+                links: ['https://scroll.io']
+              }
+            ]
+          },
+          {
+            id: 'a_5',
+            walletId: w2,
+            columnId: cDefault,
+            expanded: false,
+            activeSubId: 'sub_5_1',
+            subRows: [
+              {
+                id: 'sub_5_1',
+                label: 'Sesi 1',
+                names: ['Grass Season 2'],
+                descriptions: ['Jalankan ekstensi desktop node', 'Epoch berjalan otomatis'],
+                types: ['DePIN', 'Node'],
+                statuses: [{ checked: false, label: 'Harian' }],
+                links: ['https://app.getgrass.io']
+              }
+            ]
+          },
+          {
+            id: 'a_6',
+            walletId: w2,
+            columnId: cArchive,
+            expanded: false,
+            activeSubId: 'sub_6_1',
+            subRows: [
+              {
+                id: 'sub_6_1',
+                label: 'Sesi 1',
+                names: ['Jupiter Jupuary'],
+                descriptions: ['Claim periode sebelumnya tuntas'],
+                types: ['Retroactive'],
+                statuses: [{ checked: true, label: 'Claimed' }],
+                links: ['https://jup.ag']
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    function toChecklistItem(st) {
+      if (st && typeof st === 'object' && 'checked' in st) {
+        const mode = ['none', 'hours', 'days', 'utc'].includes(st.timerMode) ? st.timerMode : 'none';
+        const val = st.timerValue !== undefined && st.timerValue !== null && st.timerValue !== '' ? Number(st.timerValue) : (mode === 'utc' ? 0 : 1);
+        const resetAt = st.resetAt ? Number(st.resetAt) : null;
+        return {
+          checked: !!st.checked,
+          label: String(st.label || ''),
+          timerMode: mode,
+          timerValue: Number.isFinite(val) ? val : (mode === 'utc' ? 0 : 1),
+          resetAt: Number.isFinite(resetAt) ? resetAt : null
+        };
+      }
+      const str = String(st || '');
+      const isDone = /selesai|done|claim/i.test(str);
+      return { checked: isDone, label: str, timerMode: 'none', timerValue: 1, resetAt: null };
+    }
+
+    function computeResetAt(mode, rawVal) {
+      const now = Date.now();
+      if (mode === 'hours') {
+        const hrs = Math.max(0.01, Number(rawVal) || 1);
+        return now + hrs * 3600 * 1000;
+      }
+      if (mode === 'days') {
+        const days = Math.max(0.01, Number(rawVal) || 1);
+        return now + days * 86400 * 1000;
+      }
+      if (mode === 'utc') {
+        const h = Math.min(23, Math.max(0, Math.floor(Number(rawVal) || 0)));
+        const d = new Date(now);
+        let target = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, 0, 0, 0);
+        if (target <= now) target += 86400 * 1000;
+        return target;
+      }
+      return null;
+    }
+
+    function formatRemaining(ms) {
+      if (ms <= 0) return '00:00:00';
+      const totalSec = Math.ceil(ms / 1000);
+      if (totalSec >= 86400) {
+        const days = Math.floor(totalSec / 86400);
+        const hrs = Math.floor((totalSec % 86400) / 3600);
+        return `${days}d ${hrs}h`;
+      }
+      const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(totalSec % 60).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    const TABLE_COLUMNS_META = [
+      { key: 'names', label: 'Nama Airdrop' },
+      { key: 'descriptions', label: 'Deskripsi' },
+      { key: 'types', label: 'Tipe' },
+      { key: 'statuses', label: 'Status' },
+      { key: 'links', label: 'Link' }
+    ];
+
+    function normalizeState(parsed) {
+      if (!parsed.hiddenFields || typeof parsed.hiddenFields !== 'object') {
+        parsed.hiddenFields = { names: false, descriptions: false, types: false, statuses: false, links: false };
+      }
+      if (!parsed.linkModes || typeof parsed.linkModes !== 'object') {
+        parsed.linkModes = {};
+      }
+      if (!parsed.activeWalletId || !parsed.wallets.some(w => w.id === parsed.activeWalletId)) {
+        parsed.activeWalletId = parsed.wallets[0]?.id;
+      }
+      const defaultColId = (parsed.columns.find(c => c.isDefault) || parsed.columns[0])?.id;
+      if (!parsed.activeColumnId || !parsed.columns.some(c => c.id === parsed.activeColumnId)) {
+        parsed.activeColumnId = defaultColId;
+      }
+      const colIds = new Set(parsed.columns.map(c => c.id));
+      const walletIds = new Set(parsed.wallets.map(w => w.id));
+      const schema = parsed.fieldSchema;
+      parsed.airdrops = parsed.airdrops.map(a => {
+        if (!colIds.has(a.columnId)) a.columnId = defaultColId;
+        if (!walletIds.has(a.walletId)) a.walletId = parsed.activeWalletId;
+        if (Array.isArray(a.subRows) && a.subRows.length > 0) {
+          a.subRows = a.subRows.map((sub, i) => ({
+            id: sub.id || uid('sub'),
+            label: sub.label || `Sesi ${i + 1}`,
+            names: Array.isArray(sub.names) && sub.names.length ? sub.names : [''],
+            descriptions: Array.isArray(sub.descriptions) && sub.descriptions.length ? sub.descriptions : [''],
+            types: Array.isArray(sub.types) && sub.types.length ? sub.types : [''],
+            statuses: Array.isArray(sub.statuses) && sub.statuses.length ? sub.statuses.map(toChecklistItem) : [{ checked: false, label: '' }],
+            links: Array.isArray(sub.links) && sub.links.length ? sub.links : ['']
+          }));
+          if (!a.activeSubId || !a.subRows.some(sr => sr.id === a.activeSubId)) {
+            a.activeSubId = a.subRows[0].id;
+          }
+          a.expanded = !!a.expanded;
+          return a;
+        }
+        // Migrate flat/v3/v2/v1 airdrop into 1 default sub-row
+        let baseSub;
+        if (Array.isArray(a.names) && Array.isArray(a.descriptions) && Array.isArray(a.types) && Array.isArray(a.statuses)) {
+          baseSub = {
+            id: uid('sub'),
+            label: 'Sesi 1',
+            names: a.names.length ? a.names : [''],
+            descriptions: a.descriptions.length ? a.descriptions : [''],
+            types: a.types.length ? a.types : [''],
+            statuses: a.statuses.length ? a.statuses.map(toChecklistItem) : [{ checked: false, label: '' }],
+            links: Array.isArray(a.links) && a.links.length ? a.links : [a.link || '']
+          };
+        } else if (a.values && typeof a.values === 'object' && schema) {
+          const names = (schema.name || []).map(x => a.values[x.id]).filter(Boolean);
+          const descriptions = (schema.description || []).map(x => a.values[x.id]).filter(Boolean);
+          const types = (schema.type || []).map(x => a.values[x.id]).filter(Boolean);
+          const statuses = (schema.status || []).map(x => a.values[x.id]).filter(Boolean);
+          baseSub = {
+            id: uid('sub'),
+            label: 'Sesi 1',
+            names: names.length ? names : [''],
+            descriptions: descriptions.length ? descriptions : [''],
+            types: types.length ? types : ['Testnet'],
+            statuses: statuses.length ? statuses.map(toChecklistItem) : [{ checked: false, label: '' }],
+            links: Array.isArray(a.links) ? a.links : [a.link || '']
+          };
+        } else {
+          baseSub = {
+            id: uid('sub'),
+            label: 'Sesi 1',
+            names: [a.name || ''],
+            descriptions: [a.description || ''],
+            types: [a.type || 'Testnet'],
+            statuses: [toChecklistItem(a.status || '')],
+            links: Array.isArray(a.links) ? a.links : [a.link || '']
+          };
+        }
+        return {
+          id: a.id || uid('air'),
+          walletId: a.walletId,
+          columnId: a.columnId,
+          expanded: false,
+          activeSubId: baseSub.id,
+          subRows: [baseSub]
+        };
+      });
+      return parsed;
+    }
+
+    const IDB_NAME = 'AirdropManagerDB';
+    const IDB_VERSION = 1;
+    const IDB_STORE = 'app_state';
+    const IDB_KEY = 'main';
+
+    let state = getDefaultState();
+    let searchQuery = '';
+    let filterType = '';
+    let draggedAirdropId = null;
+    let colMenuOpen = false;
+    const editingLinks = new Set();
+    let confirmCallback = null;
+    let idbPromise = null;
+
+    function openAppDB() {
+      if (idbPromise) return idbPromise;
+      idbPromise = new Promise((resolve, reject) => {
+        try {
+          if (!('indexedDB' in window)) {
+            reject(new Error('IndexedDB not supported'));
+            return;
+          }
+          const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (e) {
+          reject(e);
+        }
+      });
+      return idbPromise;
+    }
+
+    function loadFromLegacyLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('airdrop_manager_state_v3') || localStorage.getItem('airdrop_manager_state_v2') || localStorage.getItem('airdrop_manager_state_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.wallets) && Array.isArray(parsed.columns) && Array.isArray(parsed.airdrops)) {
+            if (parsed.wallets.length > 0 && parsed.columns.length > 0) {
+              return normalizeState(parsed);
+            }
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function loadStateFromIDB() {
+      try {
+        const db = await openAppDB();
+        const saved = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const store = tx.objectStore(IDB_STORE);
+          const req = store.get(IDB_KEY);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (saved && Array.isArray(saved.wallets) && Array.isArray(saved.columns) && Array.isArray(saved.airdrops)) {
+          if (saved.wallets.length > 0 && saved.columns.length > 0) {
+            return normalizeState(saved);
+          }
+        }
+      } catch (e) {
+        // Fallback if IndexedDB is blocked
+      }
+      const legacy = loadFromLegacyLocalStorage();
+      if (legacy) {
+        state = legacy;
+        saveState();
+        return legacy;
+      }
+      return getDefaultState();
+    }
+
+    let saveTimer = null;
+    function flushSaveState() {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      openAppDB().then(db => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(state, IDB_KEY);
+      }).catch(() => {});
+    }
+
+    function saveState(immediate = false) {
+      if (immediate) {
+        flushSaveState();
+        return;
+      }
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(flushSaveState, 220);
+    }
+
+    window.addEventListener('beforeunload', flushSaveState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushSaveState();
+    });
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+      toast.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 pointer-events-auto`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getStatusSelectClass(status) {
+      const map = {
+        'Aktif': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'Dikerjakan': 'bg-sky-50 text-sky-700 border-sky-200',
+        'Menunggu Claim': 'bg-amber-50 text-amber-700 border-amber-200',
+        'Selesai': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        'Skip': 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+      return map[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    function getTypeSelectClass(type) {
+      const map = {
+        'Testnet': 'bg-violet-50 text-violet-700 border-violet-200',
+        'Mainnet': 'bg-blue-50 text-blue-700 border-blue-200',
+        'Retroactive': 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200',
+        'Node': 'bg-cyan-50 text-cyan-700 border-cyan-200',
+        'Task / Social': 'bg-orange-50 text-orange-700 border-orange-200',
+        'DePIN': 'bg-teal-50 text-teal-700 border-teal-200',
+        'Staking': 'bg-lime-50 text-lime-700 border-lime-200'
+      };
+      return map[type] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    function getActiveSubRow(item) {
+      if (!item || !Array.isArray(item.subRows) || item.subRows.length === 0) return null;
+      return item.subRows.find(sr => sr.id === item.activeSubId) || item.subRows[0];
+    }
+
+    function getPrimaryName(item) {
+      const sub = getActiveSubRow(item);
+      return (sub && sub.names && sub.names[0]) || 'Airdrop Tanpa Nama';
+    }
+
+    function getActiveWallet() {
+      let w = state.wallets.find(x => x.id === state.activeWalletId);
+      if (!w && state.wallets.length > 0) {
+        w = state.wallets[0];
+        state.activeWalletId = w.id;
+      }
+      return w;
+    }
+
+    function updateFilterTypeOptions() {
+      const sel = document.getElementById('filterType');
+      if (!sel) return;
+      const activeWallet = getActiveWallet();
+      const typesSet = new Set();
+      state.airdrops
+        .filter(a => !activeWallet || a.walletId === activeWallet.id)
+        .forEach(a => {
+          (a.subRows || []).forEach(sub => {
+            (sub.types || []).forEach(t => {
+              const trimmed = String(t || '').trim();
+              if (trimmed) typesSet.add(trimmed);
+            });
+          });
+        });
+      const sortedTypes = Array.from(typesSet).sort((a, b) => a.localeCompare(b, 'id'));
+      if (filterType && !sortedTypes.includes(filterType)) {
+        filterType = '';
+      }
+      sel.innerHTML = '<option value="">Semua Tipe</option>' +
+        sortedTypes.map(t => `<option value="${escapeHtml(t)}" ${t === filterType ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+    }
+
+    function getActiveColumn() {
+      let c = state.columns.find(x => x.id === state.activeColumnId);
+      if (!c && state.columns.length > 0) {
+        c = state.columns.find(x => x.isDefault) || state.columns[0];
+        state.activeColumnId = c.id;
+      }
+      return c;
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function askConfirm(title, message, okLabel, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      document.getElementById('btnConfirmOk').textContent = okLabel || 'Hapus';
+      confirmCallback = onConfirm;
+      openModal('modalConfirm');
+    }
+
+    function renderMultiTextCell(item, fieldKey, placeholder, isBold = false) {
+      const sub = getActiveSubRow(item) || {};
+      const arr = sub[fieldKey] && sub[fieldKey].length ? sub[fieldKey] : [''];
+      const itemsHtml = arr.map((val, idx) => `
+        <div class="sub-pill group/sub">
+          <input type="text"
+            value="${escapeHtml(val)}"
+            data-max-w="${isBold ? 145 : fieldKey === 'types' ? 105 : 175}"
+            data-row-edit="${escapeHtml(item.id)}:${escapeHtml(fieldKey)}:${idx}"
+            class="cell-input px-1 py-0.5 text-[13px] ${isBold ? 'font-semibold text-slate-900' : fieldKey === 'types' ? 'text-slate-700' : 'text-slate-600'}" />
+          ${arr.length > 1 ? `
+            <button type="button"
+              data-row-remove-sub="${escapeHtml(item.id)}:${escapeHtml(fieldKey)}:${idx}"
+              title="Hapus item ini"
+              class="opacity-0 group-hover/sub:opacity-100 focus:opacity-100 p-0.5 text-slate-400 hover:text-rose-600 rounded-full transition shrink-0">
+              ${ICONS.x}
+            </button>
+          ` : ''}
+        </div>
+      `).join('');
+
+      return `
+        <div class="flex items-center flex-nowrap gap-1.5">
+          ${itemsHtml}
+          <button type="button"
+            data-row-add-sub="${escapeHtml(item.id)}:${escapeHtml(fieldKey)}"
+            title="Tambah ${escapeHtml(placeholder)} baru di baris ini"
+            class="w-5 h-5 inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-indigo-600 text-slate-500 hover:text-white border border-slate-200 hover:border-indigo-600 transition shrink-0">
+            ${ICONS.plus}
+          </button>
+        </div>
+      `;
+    }
+
+    function reindexLinkModesAfterDelete(itemId, subId, removedIdx, newLen) {
+      if (!state.linkModes) return;
+      const prefix = `${itemId}:${subId}:`;
+      for (let i = removedIdx; i < newLen; i++) {
+        const nextKey = `${prefix}${i + 1}`;
+        const curKey = `${prefix}${i}`;
+        if (nextKey in state.linkModes) {
+          state.linkModes[curKey] = state.linkModes[nextKey];
+        } else {
+          delete state.linkModes[curKey];
+        }
+      }
+      delete state.linkModes[`${prefix}${newLen}`];
+    }
+
+    function getLinkModeKey(itemId, subId, idx) {
+      return `${itemId}:${subId}:${idx}`;
+    }
+
+    function renderMultiLinkCell(item) {
+      const sub = getActiveSubRow(item) || {};
+      const arr = Array.isArray(sub.links) && sub.links.length ? sub.links : [''];
+      const modes = state.linkModes || {};
+      const itemsHtml = arr.map((lnk, idx) => {
+        const val = String(lnk || '').trim();
+        const linkKey = `${item.id}:${idx}`;
+        const modeKey = getLinkModeKey(item.id, sub.id, idx);
+        const mode = modes[modeKey] === 'copy' ? 'copy' : 'open';
+        const safeLink = val ? (/^https?:\/\//i.test(val) ? val : `https://${val}`) : '';
+
+        if (!val) {
+          return `
+            <div class="sub-pill group/sub">
+              <input type="url"
+                value=""
+                data-max-w="100"
+                data-link-mode-input="${escapeHtml(linkKey)}"
+                data-row-edit="${escapeHtml(item.id)}:links:${idx}"
+                class="cell-input px-0.5 py-0.5 text-xs text-indigo-600" />
+              ${arr.length > 1 ? `
+                <button type="button"
+                  data-row-remove-sub="${escapeHtml(item.id)}:links:${idx}"
+                  title="Hapus link ini"
+                  class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full transition shrink-0">
+                  ${ICONS.x}
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        const actionTitle = mode === 'copy'
+          ? `Salin: ${val} (Klik kanan: ganti ke Buka Web | Shift+Klik: Edit)`
+          : `Buka: ${val} (Klik kanan: ganti ke Salin | Shift+Klik: Edit)`;
+
+        if (mode === 'copy') {
+          return `
+            <button type="button"
+              data-single-link="${escapeHtml(linkKey)}"
+              data-link-mode="copy"
+              title="${escapeHtml(actionTitle)}"
+              class="sub-pill px-2 py-1 text-slate-600 hover:text-indigo-600 hover:border-indigo-300 cursor-pointer transition">
+              ${ICONS.copy}
+            </button>
+          `;
+        }
+
+        return `
+          <a href="${escapeHtml(safeLink)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-single-link="${escapeHtml(linkKey)}"
+            data-link-mode="open"
+            title="${escapeHtml(actionTitle)}"
+            class="sub-pill px-2 py-1 text-indigo-600 hover:text-indigo-800 hover:border-indigo-300 cursor-pointer transition">
+            ${ICONS.ext}
+          </a>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex items-center flex-nowrap gap-1">
+          ${itemsHtml}
+          <button type="button"
+            data-row-add-sub="${escapeHtml(item.id)}:links"
+            title="Tambah link baru"
+            class="w-5 h-5 inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-indigo-600 text-slate-500 hover:text-white border border-slate-200 hover:border-indigo-600 transition shrink-0">
+            ${ICONS.plus}
+          </button>
+        </div>
+      `;
+    }
+
+    function renderChecklistCell(item) {
+      const sub = getActiveSubRow(item) || {};
+      const arr = sub.statuses && sub.statuses.length ? sub.statuses : [{ checked: false, label: '', timerMode: 'none', timerValue: 1, resetAt: null }];
+      const now = Date.now();
+      const itemsHtml = arr.map((st, idx) => {
+        const obj = toChecklistItem(st);
+        if (obj.checked && obj.resetAt && now >= obj.resetAt) {
+          obj.checked = false;
+          obj.resetAt = null;
+          sub.statuses[idx] = obj;
+          saveState();
+        }
+        const remText = obj.checked && obj.resetAt ? formatRemaining(obj.resetAt - now) : '';
+        return `
+          <div class="sub-pill group/sub">
+            <label class="inline-flex items-center cursor-pointer select-none">
+              <input type="checkbox"
+                ${obj.checked ? 'checked' : ''}
+                data-status-check="${escapeHtml(item.id)}:${idx}"
+                class="w-3.5 h-3.5 rounded-full border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+            </label>
+            <input type="text"
+              value="${escapeHtml(obj.label)}"
+              data-max-w="72"
+              data-status-label="${escapeHtml(item.id)}:${idx}"
+              class="cell-input px-0.5 py-0.5 text-xs ${obj.checked ? 'line-through text-slate-400' : 'text-slate-700'}" />
+            <select data-status-timer-mode="${escapeHtml(item.id)}:${idx}"
+              title="Mode timer reset"
+              class="bg-transparent text-[10px] font-semibold text-slate-500 hover:text-indigo-700 focus:outline-none cursor-pointer">
+              <option value="none" ${obj.timerMode === 'none' ? 'selected' : ''}>Manual</option>
+              <option value="hours" ${obj.timerMode === 'hours' ? 'selected' : ''}>Hours</option>
+              <option value="days" ${obj.timerMode === 'days' ? 'selected' : ''}>Day</option>
+              <option value="utc" ${obj.timerMode === 'utc' ? 'selected' : ''}>At UTC</option>
+            </select>
+            ${obj.timerMode !== 'none' ? `
+              <input type="text"
+                inputmode="decimal"
+                maxlength="4"
+                value="${escapeHtml(obj.timerValue)}"
+                data-status-timer-val="${escapeHtml(item.id)}:${idx}"
+                title="${obj.timerMode === 'utc' ? 'Jam UTC (0-23)' : obj.timerMode === 'days' ? 'Jumlah hari' : 'Jumlah jam'}"
+                class="cell-input w-7 text-center text-[11px] font-semibold text-indigo-700 px-0.5 py-0" />
+            ` : ''}
+            <span data-timer-countdown="${escapeHtml(item.id)}:${idx}"
+              class="${remText ? 'inline-flex' : 'hidden'} items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-100 text-indigo-700 shrink-0">${escapeHtml(remText)}</span>
+            ${arr.length > 1 ? `
+              <button type="button"
+                data-row-remove-sub="${escapeHtml(item.id)}:statuses:${idx}"
+                title="Hapus checklist ini"
+                class="opacity-0 group-hover/sub:opacity-100 focus:opacity-100 p-0.5 text-slate-400 hover:text-rose-600 rounded-full transition shrink-0">
+                ${ICONS.x}
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex items-center flex-nowrap gap-1.5">
+          ${itemsHtml}
+          <button type="button"
+            data-row-add-sub="${escapeHtml(item.id)}:statuses"
+            title="Tambah checklist status di baris ini"
+            class="w-5 h-5 inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-indigo-600 text-slate-500 hover:text-white border border-slate-200 hover:border-indigo-600 transition shrink-0">
+            ${ICONS.plus}
+          </button>
+        </div>
+      `;
+    }
+
+    function render() {
+      const activeWallet = getActiveWallet();
+      if (!activeWallet) return;
+
+      const prevWinX = window.scrollX;
+      const prevWinY = window.scrollY;
+      const prevWalletScroll = document.getElementById('walletTabs')?.scrollLeft || 0;
+      const prevTableScrolls = {};
+      document.querySelectorAll('#columnsContainer [data-drop-col][id]').forEach(scroller => {
+        prevTableScrolls[scroller.id] = scroller.scrollLeft;
+      });
+
+      // 1. Render Active Wallet Header
+      document.getElementById('activeWalletTitle').textContent = activeWallet.name;
+      const addrBtn = document.getElementById('btnCopyAddress');
+      const addrSpan = document.getElementById('activeWalletAddress');
+      const rawAddr = (activeWallet.address || '').trim();
+      if (rawAddr) {
+        const displayAddr = !rawAddr.includes(' ') && rawAddr.length > 14
+          ? `${rawAddr.slice(0, 6)}...${rawAddr.slice(-5)}`
+          : rawAddr.length > 26
+            ? `${rawAddr.slice(0, 23)}...`
+            : rawAddr;
+        addrSpan.textContent = displayAddr;
+        addrBtn.title = `Salin alamat: ${rawAddr}`;
+        addrBtn.classList.remove('hidden');
+        addrBtn.classList.add('inline-flex');
+      } else {
+        addrBtn.classList.add('hidden');
+        addrBtn.classList.remove('inline-flex');
+      }
+
+      document.getElementById('btnDeleteWallet').disabled = state.wallets.length <= 1;
+      document.getElementById('btnDeleteWallet').classList.toggle('opacity-40', state.wallets.length <= 1);
+
+      // 2. Render Wallet Tabs
+      const walletTabsEl = document.getElementById('walletTabs');
+      walletTabsEl.innerHTML = state.wallets.map(w => {
+        const count = state.airdrops.filter(a => a.walletId === w.id).length;
+        const isActive = w.id === activeWallet.id;
+        return `
+          <button type="button" data-select-wallet="${escapeHtml(w.id)}"
+            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition border ${
+              isActive
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+            ${ICONS.wallet}
+            <span>${escapeHtml(w.name)}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] font-semibold ${
+              isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }">${count}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 3. Wallet Stats
+      const walletAirdrops = state.airdrops.filter(a => a.walletId === activeWallet.id);
+      const archiveColIds = new Set(state.columns.filter(c => c.kind === 'archive').map(c => c.id));
+      const archivedCount = walletAirdrops.filter(a => archiveColIds.has(a.columnId)).length;
+      const activeCount = walletAirdrops.length - archivedCount;
+      document.getElementById('walletStats').innerHTML = `
+        <span class="inline-flex items-center gap-1"><strong class="text-white">${walletAirdrops.length}</strong> Total</span>
+        <span class="text-white/30">•</span>
+        <span class="inline-flex items-center gap-1"><strong class="text-emerald-300">${activeCount}</strong> Aktif</span>
+        <span class="text-white/30">•</span>
+        <span class="inline-flex items-center gap-1"><strong class="text-amber-300">${archivedCount}</strong> Arsip</span>
+      `;
+
+      // 4. Refresh dynamic Filter Tipe dropdown & filter wallet airdrops
+      updateFilterTypeOptions();
+      const q = searchQuery.trim().toLowerCase();
+      const filteredAirdrops = walletAirdrops.filter(a => {
+        const subs = a.subRows || [];
+        const matchQ = !q || subs.some(sub =>
+          (sub.names || []).some(n => n.toLowerCase().includes(q)) ||
+          (sub.descriptions || []).some(d => d.toLowerCase().includes(q)) ||
+          (sub.label || '').toLowerCase().includes(q)
+        );
+        const matchT = !filterType || subs.some(sub => (sub.types || []).some(t => String(t || '').trim() === filterType));
+        return matchQ && matchT;
+      });
+
+      // 5. Render Column Tabs (only selected column is shown; others are hidden; also act as drop targets)
+      const activeCol = getActiveColumn();
+      const pillsEl = document.getElementById('columnPills');
+      pillsEl.innerHTML = state.columns.map(col => {
+        const colCount = filteredAirdrops.filter(a => a.columnId === col.id).length;
+        const isSelected = activeCol && col.id === activeCol.id;
+        const tabStyle = isSelected
+          ? (col.kind === 'archive'
+              ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+              : 'bg-indigo-600 text-white border-indigo-600 shadow-xs')
+          : (col.kind === 'archive'
+              ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100');
+        return `
+          <button type="button" data-select-col="${escapeHtml(col.id)}" data-drop-col="${escapeHtml(col.id)}"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border ${tabStyle} transition cursor-pointer">
+            <span>${escapeHtml(col.name)}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] ${isSelected ? 'bg-white/20 text-white' : 'bg-black/5 text-slate-600'}">${colCount}</span>
+          </button>
+        `;
+      }).join('') + `
+        <button type="button" data-quick-add-col="1"
+          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-dashed border-indigo-300 transition">
+          ${ICONS.plus}
+          <span>Kolom</span>
+        </button>
+      `;
+
+      // 6. Render Active Column Actions & Table inside unified card
+      const actionsEl = document.getElementById('activeColActions');
+      const container = document.getElementById('columnsContainer');
+      if (!activeCol) {
+        actionsEl.innerHTML = '';
+        container.innerHTML = '';
+      } else {
+        const col = activeCol;
+        const colIdx = state.columns.findIndex(c => c.id === col.id);
+        const items = filteredAirdrops.filter(a => a.columnId === col.id);
+        const hf = state.hiddenFields || {};
+        const visibleDataCols = TABLE_COLUMNS_META.filter(m => !hf[m.key]).length;
+        const hiddenCount = TABLE_COLUMNS_META.length - visibleDataCols;
+
+        actionsEl.innerHTML = `
+          <input type="text"
+            value="${escapeHtml(col.name)}"
+            data-inline-rename-col="${escapeHtml(col.id)}"
+            title="Klik untuk edit nama kolom"
+            class="cell-input px-2 py-0.5 text-xs font-semibold text-slate-700 w-28 sm:w-32" />
+          ${colIdx > 0 ? `
+            <button type="button" data-move-col-up="${escapeHtml(col.id)}" class="p-1 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-md transition" title="Geser tab ke kiri">
+              ${ICONS.arrowUp}
+            </button>
+          ` : ''}
+          ${colIdx < state.columns.length - 1 ? `
+            <button type="button" data-move-col-down="${escapeHtml(col.id)}" class="p-1 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-md transition" title="Geser tab ke kanan">
+              ${ICONS.arrowDown}
+            </button>
+          ` : ''}
+          <button type="button" data-edit-col="${escapeHtml(col.id)}" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition" title="Edit properti kolom">
+            ${ICONS.pencil}
+            <span class="hidden sm:inline">Edit</span>
+          </button>
+          ${!col.isDefault ? `
+            <button type="button" data-delete-col="${escapeHtml(col.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Hapus kolom">
+              ${ICONS.trash}
+            </button>
+          ` : ''}
+          <div class="relative" id="colVisibilityWrap">
+            <button type="button" data-toggle-col-menu="1" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium ${hiddenCount > 0 ? 'text-indigo-700 bg-indigo-50 border-indigo-200' : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-100'} border rounded-lg transition" title="Tampilkan atau sembunyikan kolom tabel">
+              ${hiddenCount > 0 ? ICONS.eyeOff : ICONS.eye}
+              <span>Kolom${hiddenCount > 0 ? ` (${hiddenCount})` : ''}</span>
+            </button>
+            <div class="${colMenuOpen ? 'block' : 'hidden'} absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1">
+              ${TABLE_COLUMNS_META.map(m => `
+                <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-medium text-slate-700">
+                  <span>${escapeHtml(m.label)}</span>
+                  <input type="checkbox" data-toggle-field-vis="${escapeHtml(m.key)}" ${!hf[m.key] ? 'checked' : ''} class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                </label>
+              `).join('')}
+              ${hiddenCount > 0 ? `
+                <button type="button" data-show-all-fields="1" class="w-full mt-1 pt-1.5 border-t border-slate-100 text-center text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 py-1">
+                  Tampilkan Semua
+                </button>
+              ` : ''}
+            </div>
+          </div>
+          <button type="button" data-reset-checklist="${escapeHtml(col.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-amber-700 bg-white hover:bg-amber-50 border border-amber-200 rounded-lg transition" title="Reset semua checklist status di tabel ini">
+            ${ICONS.reset}
+            <span>Reset Checklist</span>
+          </button>
+          <button type="button" data-add-airdrop-col="${escapeHtml(col.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-2xs transition">
+            ${ICONS.plus}
+            <span>Tambah Baris</span>
+          </button>
+        `;
+
+        const rowsHtml = items.length === 0
+          ? `
+            <tr>
+              <td colspan="${visibleDataCols + 1}" class="px-4 py-10 text-center text-sm text-slate-400">
+                Belum ada data.
+                <button type="button" data-add-airdrop-col="${escapeHtml(col.id)}" class="text-indigo-600 hover:underline font-medium ml-1">+ Tambah Baris</button>
+              </td>
+            </tr>
+          `
+          : items.map((item, itemIdx) => {
+              const otherCols = state.columns.filter(c => c.id !== col.id);
+              const moveOptions = otherCols.map(c => `<option value="${escapeHtml(c.id)}">Pindah → ${escapeHtml(c.name)}</option>`).join('');
+              const activeSub = getActiveSubRow(item);
+              const subCount = (item.subRows || []).length;
+              const subPanelHtml = item.expanded ? `
+                <tr data-subrows-panel="${escapeHtml(item.id)}" class="bg-slate-50/70 border-b border-slate-200">
+                  <td colspan="${visibleDataCols + 1}" class="px-4 py-2.5">
+                    <div class="ml-5 pl-3 border-l-2 border-indigo-200 space-y-1.5">
+                      ${(item.subRows || []).map((sub, sIdx) => {
+                        const isAct = activeSub && sub.id === activeSub.id;
+                        const subName = (sub.names && sub.names[0]) || '-';
+                        const subDesc = (sub.descriptions || []).filter(Boolean).join(' • ') || '-';
+                        const subTypes = (sub.types || []).filter(Boolean).join(', ') || '-';
+                        const subLink = (sub.links || []).find(l => /^https?:\/\//i.test(l)) || '';
+                        const doneCnt = (sub.statuses || []).filter(st => toChecklistItem(st).checked).length;
+                        const totCnt = (sub.statuses || []).length;
+                        return `
+                          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg border text-xs transition ${
+                            isAct ? 'bg-indigo-50/90 border-indigo-200' : 'bg-white border-slate-200 hover:border-slate-300'
+                          }">
+                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                              <input type="text"
+                                value="${escapeHtml(sub.label || `Sesi ${sIdx + 1}`)}"
+                                data-sub-label="${escapeHtml(item.id)}:${escapeHtml(sub.id)}"
+                                placeholder="Nama sesi..."
+                                class="cell-input px-1.5 py-0.5 text-xs font-semibold w-28 ${isAct ? 'text-indigo-800' : 'text-slate-700'}" />
+                              ${isAct ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">Aktif</span>` : ''}
+                              <span class="text-slate-400">•</span>
+                              <span class="font-medium text-slate-800 truncate max-w-[160px]">${escapeHtml(subName)}</span>
+                              <span class="text-slate-500 truncate max-w-[260px]">${escapeHtml(subDesc)}</span>
+                              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">${escapeHtml(subTypes)}</span>
+                              <span class="text-[11px] text-slate-500">${doneCnt}/${totCnt} cek</span>
+                              ${subLink ? `<a href="${escapeHtml(subLink)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline inline-flex items-center gap-0.5">${ICONS.ext}</a>` : ''}
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                              ${!isAct ? `
+                                <button type="button" data-activate-sub="${escapeHtml(item.id)}:${escapeHtml(sub.id)}"
+                                  class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 transition">
+                                  Jadikan Aktif
+                                </button>
+                              ` : ''}
+                              ${subCount > 1 ? `
+                                <button type="button" data-delete-subrow="${escapeHtml(item.id)}:${escapeHtml(sub.id)}"
+                                  title="Hapus sub-baris ini"
+                                  class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition">
+                                  ${ICONS.xMd}
+                                </button>
+                              ` : ''}
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                      <div class="pt-0.5">
+                        <button type="button" data-add-subrow="${escapeHtml(item.id)}"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-indigo-700 bg-white hover:bg-indigo-50 border border-dashed border-indigo-300 transition">
+                          ${ICONS.plusSm}
+                          <span>Sub-baris</span>
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ` : '';
+
+              const rowControlsHtml = `
+                <span class="text-slate-300 group-hover:text-slate-500 cursor-grab active:cursor-grabbing shrink-0" title="Seret untuk memindahkan">
+                  ${ICONS.grip}
+                </span>
+                <button type="button" data-toggle-subrows="${escapeHtml(item.id)}" title="${item.expanded ? 'Tutup sub-baris' : 'Lihat / ganti sub-baris'}"
+                  class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 transition shrink-0">
+                  ${item.expanded ? ICONS.chevDown : ICONS.chevRight}
+                  <span class="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 rounded-full min-w-[18px] text-center">${subCount}</span>
+                </button>
+              `;
+              const firstVisibleKey = (TABLE_COLUMNS_META.find(m => !hf[m.key]) || {}).key || 'actions';
+
+              return `
+                <tr draggable="true" data-airdrop-id="${escapeHtml(item.id)}" class="group hover:bg-slate-50/90 transition border-b border-slate-100 last:border-b-0 ${item.expanded ? 'bg-slate-50/50' : ''}">
+                  ${!hf.names ? `
+                    <td class="px-2 py-2 align-middle border-r border-slate-100">
+                      <div class="flex items-center gap-1">
+                        ${firstVisibleKey === 'names' ? rowControlsHtml : ''}
+                        ${renderMultiTextCell(item, 'names', 'Nama', true)}
+                      </div>
+                    </td>
+                  ` : ''}
+                  ${!hf.descriptions ? `
+                    <td class="px-2 py-2 align-middle border-r border-slate-100">
+                      <div class="flex items-center gap-1">
+                        ${firstVisibleKey === 'descriptions' ? rowControlsHtml : ''}
+                        ${renderMultiTextCell(item, 'descriptions', 'Deskripsi', false)}
+                      </div>
+                    </td>
+                  ` : ''}
+                  ${!hf.types ? `
+                    <td class="px-2 py-2 align-middle border-r border-slate-100">
+                      <div class="flex items-center gap-1">
+                        ${firstVisibleKey === 'types' ? rowControlsHtml : ''}
+                        ${renderMultiTextCell(item, 'types', 'Tipe', false)}
+                      </div>
+                    </td>
+                  ` : ''}
+                  ${!hf.statuses ? `
+                    <td class="px-2 py-2 align-middle border-r border-slate-100">
+                      <div class="flex items-center gap-1">
+                        ${firstVisibleKey === 'statuses' ? rowControlsHtml : ''}
+                        ${renderChecklistCell(item)}
+                      </div>
+                    </td>
+                  ` : ''}
+                  ${!hf.links ? `
+                    <td class="px-2 py-2 align-middle border-r border-slate-100">
+                      <div class="flex items-center gap-1">
+                        ${firstVisibleKey === 'links' ? rowControlsHtml : ''}
+                        ${renderMultiLinkCell(item)}
+                      </div>
+                    </td>
+                  ` : ''}
+                  <td class="px-2 py-2 align-middle whitespace-nowrap">
+                    <div class="flex items-center gap-1">
+                      ${firstVisibleKey === 'actions' ? rowControlsHtml : ''}
+                      <button type="button" data-move-row-up="${escapeHtml(item.id)}" ${itemIdx === 0 ? 'disabled' : ''} class="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition disabled:opacity-30 disabled:pointer-events-none" title="Geser baris ke atas">
+                        ${ICONS.arrowUp}
+                      </button>
+                      <button type="button" data-move-row-down="${escapeHtml(item.id)}" ${itemIdx === items.length - 1 ? 'disabled' : ''} class="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition disabled:opacity-30 disabled:pointer-events-none" title="Geser baris ke bawah">
+                        ${ICONS.arrowDown}
+                      </button>
+                      ${otherCols.length > 0 ? `
+                        <select data-move-airdrop="${escapeHtml(item.id)}" class="px-1.5 py-1 text-xs max-w-[96px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer" title="Pindahkan ke kolom lain">
+                          <option value="">Pindah...</option>
+                          ${moveOptions}
+                        </select>
+                      ` : ''}
+                      <button type="button" data-delete-airdrop="${escapeHtml(item.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md transition" title="Hapus Airdrop">
+                        ${ICONS.trash}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                ${subPanelHtml}
+              `;
+            }).join('');
+
+        container.innerHTML = `
+          <div id="col-section-${escapeHtml(col.id)}" data-drop-col="${escapeHtml(col.id)}" class="overflow-x-auto rounded-b-xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  ${TABLE_COLUMNS_META.filter(m => !hf[m.key]).map(m => `
+                    <th class="px-2.5 py-2.5 border-r border-slate-200 group/th">
+                      <div class="flex items-center justify-between gap-1">
+                        <span>${escapeHtml(m.label)}</span>
+                        <button type="button" data-hide-field="${escapeHtml(m.key)}" title="Sembunyikan kolom ${escapeHtml(m.label)}"
+                          class="opacity-0 group-hover/th:opacity-100 focus:opacity-100 p-0.5 text-slate-400 hover:text-slate-700 rounded transition">
+                          ${ICONS.eyeOffSm}
+                        </button>
+                      </div>
+                    </th>
+                  `).join('')}
+                  <th class="px-2.5 py-2.5">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      syncAllInputWidths();
+
+      const wt = document.getElementById('walletTabs');
+      if (wt) wt.scrollLeft = prevWalletScroll;
+      Object.entries(prevTableScrolls).forEach(([secId, sl]) => {
+        const scroller = document.getElementById(secId);
+        if (scroller) scroller.scrollLeft = sl;
+      });
+      window.scrollTo(prevWinX, prevWinY);
+    }
+
+    // Event Delegation: Clicks
+    document.addEventListener('click', (e) => {
+      const singleLinkEl = e.target.closest('[data-single-link]');
+      if (singleLinkEl) {
+        const key = singleLinkEl.dataset.singleLink;
+        const [itemId, idxStr] = key.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        const val = sub && Array.isArray(sub.links) ? String(sub.links[idx] || '').trim() : '';
+
+        if (e.shiftKey) {
+          e.preventDefault();
+          openLinkModal(itemId, idx);
+          return;
+        }
+
+        if (singleLinkEl.dataset.linkMode === 'copy') {
+          e.preventDefault();
+          if (!val) {
+            showToast('Link masih kosong', 'info');
+            return;
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).then(() => showToast('Link disalin')).catch(() => fallbackCopy(val, 'Link disalin'));
+          } else {
+            fallbackCopy(val, 'Link disalin');
+          }
+          return;
+        }
+        return;
+      }
+
+      const toggleColMenuBtn = e.target.closest('[data-toggle-col-menu]');
+      if (toggleColMenuBtn) {
+        colMenuOpen = !colMenuOpen;
+        render();
+        return;
+      }
+
+      const hideFieldBtn = e.target.closest('[data-hide-field]');
+      if (hideFieldBtn) {
+        const key = hideFieldBtn.dataset.hideField;
+        if (!state.hiddenFields) state.hiddenFields = {};
+        state.hiddenFields[key] = true;
+        saveState();
+        render();
+        return;
+      }
+
+      const showAllBtn = e.target.closest('[data-show-all-fields]');
+      if (showAllBtn) {
+        state.hiddenFields = { names: false, descriptions: false, types: false, statuses: false, links: false };
+        colMenuOpen = false;
+        saveState();
+        render();
+        return;
+      }
+
+      if (colMenuOpen && !e.target.closest('#colVisibilityWrap')) {
+        colMenuOpen = false;
+        render();
+      }
+
+      const closeBtn = e.target.closest('[data-close-modal]');
+      if (closeBtn) {
+        closeModal(closeBtn.dataset.closeModal);
+        return;
+      }
+
+      const selectWalletBtn = e.target.closest('[data-select-wallet]');
+      if (selectWalletBtn) {
+        state.activeWalletId = selectWalletBtn.dataset.selectWallet;
+        saveState();
+        render();
+        return;
+      }
+
+      const selectColBtn = e.target.closest('[data-select-col]');
+      if (selectColBtn) {
+        state.activeColumnId = selectColBtn.dataset.selectCol;
+        saveState();
+        render();
+        return;
+      }
+
+      const quickAddColBtn = e.target.closest('[data-quick-add-col]');
+      if (quickAddColBtn) {
+        document.getElementById('modalColumnTitle').textContent = 'Tambah Kolom Baru';
+        document.getElementById('columnIdInput').value = '';
+        document.getElementById('columnNameInput').value = '';
+        document.getElementById('columnKindInput').value = 'custom';
+        document.getElementById('columnKindInput').disabled = false;
+        openModal('modalColumn');
+        return;
+      }
+
+      // Add sub-item "+" inside a specific ROW & field
+      const addRowSubBtn = e.target.closest('[data-row-add-sub]');
+      if (addRowSubBtn) {
+        const [itemId, fieldKey] = addRowSubBtn.dataset.rowAddSub.split(':');
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub) {
+          if (!Array.isArray(sub[fieldKey])) sub[fieldKey] = [];
+          const defVal = fieldKey === 'statuses' ? { checked: false, label: '' } : '';
+          sub[fieldKey].push(defVal);
+          saveState();
+          render();
+          const newIdx = sub[fieldKey].length - 1;
+          const newEl = document.querySelector(`[data-row-edit="${itemId}:${fieldKey}:${newIdx}"]`);
+          if (newEl && newEl.tagName === 'INPUT') newEl.focus({ preventScroll: true });
+        }
+        return;
+      }
+
+      // Remove sub-item inside a specific ROW & field
+      const removeRowSubBtn = e.target.closest('[data-row-remove-sub]');
+      if (removeRowSubBtn) {
+        const [itemId, fieldKey, idxStr] = removeRowSubBtn.dataset.rowRemoveSub.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub && Array.isArray(sub[fieldKey]) && sub[fieldKey].length > 1) {
+          sub[fieldKey].splice(idx, 1);
+          if (fieldKey === 'links') reindexLinkModesAfterDelete(item.id, sub.id, idx, sub[fieldKey].length);
+          saveState();
+          render();
+        }
+        return;
+      }
+
+
+
+      const toggleColBtn = e.target.closest('[data-toggle-col]');
+      if (toggleColBtn) {
+        const col = state.columns.find(c => c.id === toggleColBtn.dataset.toggleCol);
+        if (col) {
+          col.collapsed = !col.collapsed;
+          saveState();
+          render();
+        }
+        return;
+      }
+
+      const moveUpBtn = e.target.closest('[data-move-col-up]');
+      if (moveUpBtn) {
+        const idx = state.columns.findIndex(c => c.id === moveUpBtn.dataset.moveColUp);
+        if (idx > 0) {
+          [state.columns[idx - 1], state.columns[idx]] = [state.columns[idx], state.columns[idx - 1]];
+          saveState();
+          render();
+        }
+        return;
+      }
+
+      const moveDownBtn = e.target.closest('[data-move-col-down]');
+      if (moveDownBtn) {
+        const idx = state.columns.findIndex(c => c.id === moveDownBtn.dataset.moveColDown);
+        if (idx >= 0 && idx < state.columns.length - 1) {
+          [state.columns[idx], state.columns[idx + 1]] = [state.columns[idx + 1], state.columns[idx]];
+          saveState();
+          render();
+        }
+        return;
+      }
+
+      const editColBtn = e.target.closest('[data-edit-col]');
+      if (editColBtn) {
+        const col = state.columns.find(c => c.id === editColBtn.dataset.editCol);
+        if (col) {
+          document.getElementById('modalColumnTitle').textContent = 'Edit Kolom';
+          document.getElementById('columnIdInput').value = col.id;
+          document.getElementById('columnNameInput').value = col.name;
+          document.getElementById('columnKindInput').value = col.kind === 'archive' ? 'archive' : 'custom';
+          document.getElementById('columnKindInput').disabled = !!col.isDefault;
+          openModal('modalColumn');
+        }
+        return;
+      }
+
+      const deleteColBtn = e.target.closest('[data-delete-col]');
+      if (deleteColBtn) {
+        const col = state.columns.find(c => c.id === deleteColBtn.dataset.deleteCol);
+        if (col && !col.isDefault) {
+          const defaultCol = state.columns.find(c => c.isDefault) || state.columns[0];
+          const count = state.airdrops.filter(a => a.columnId === col.id).length;
+          const msg = count > 0
+            ? `Kolom "${col.name}" memiliki ${count} airdrop. Airdrop di dalamnya akan dipindahkan ke kolom "${defaultCol.name}". Lanjutkan?`
+            : `Yakin ingin menghapus kolom "${col.name}"?`;
+          askConfirm('Hapus Kolom', msg, 'Hapus Kolom', () => {
+            state.airdrops.forEach(a => {
+              if (a.columnId === col.id) a.columnId = defaultCol.id;
+            });
+            state.columns = state.columns.filter(c => c.id !== col.id);
+            if (state.activeColumnId === col.id) {
+              state.activeColumnId = defaultCol.id;
+            }
+            saveState();
+            render();
+            showToast(`Kolom "${col.name}" dihapus`);
+          });
+        }
+        return;
+      }
+
+      const toggleSubBtn = e.target.closest('[data-toggle-subrows]');
+      if (toggleSubBtn) {
+        const item = state.airdrops.find(a => a.id === toggleSubBtn.dataset.toggleSubrows);
+        if (item) {
+          item.expanded = !item.expanded;
+          saveState();
+          render();
+        }
+        return;
+      }
+
+      const activateSubBtn = e.target.closest('[data-activate-sub]');
+      if (activateSubBtn) {
+        const [itemId, subId] = activateSubBtn.dataset.activateSub.split(':');
+        const item = state.airdrops.find(a => a.id === itemId);
+        if (item && (item.subRows || []).some(sr => sr.id === subId)) {
+          item.activeSubId = subId;
+          saveState();
+          render();
+          showToast('Tampilan baris diganti ke sesi terpilih', 'info');
+        }
+        return;
+      }
+
+      const addSubRowBtn = e.target.closest('[data-add-subrow]');
+      if (addSubRowBtn) {
+        const item = state.airdrops.find(a => a.id === addSubRowBtn.dataset.addSubrow);
+        if (item) {
+          const cur = getActiveSubRow(item);
+          const nextNum = (item.subRows || []).length + 1;
+          const newSub = {
+            id: uid('sub'),
+            label: `Sesi ${nextNum}`,
+            names: cur && cur.names && cur.names[0] ? [cur.names[0]] : [''],
+            descriptions: [''],
+            types: [''],
+            statuses: [{ checked: false, label: '' }],
+            links: ['']
+          };
+          item.subRows.push(newSub);
+          item.activeSubId = newSub.id;
+          item.expanded = true;
+          saveState();
+          render();
+          showToast(`Sub-baris "${newSub.label}" ditambahkan & aktif`);
+        }
+        return;
+      }
+
+      const delSubRowBtn = e.target.closest('[data-delete-subrow]');
+      if (delSubRowBtn) {
+        const [itemId, subId] = delSubRowBtn.dataset.deleteSubrow.split(':');
+        const item = state.airdrops.find(a => a.id === itemId);
+        if (item && item.subRows.length > 1) {
+          item.subRows = item.subRows.filter(sr => sr.id !== subId);
+          if (item.activeSubId === subId) {
+            item.activeSubId = item.subRows[0].id;
+          }
+          saveState();
+          render();
+          showToast('Sub-baris dihapus');
+        }
+        return;
+      }
+
+      const resetChecklistBtn = e.target.closest('[data-reset-checklist]');
+      if (resetChecklistBtn) {
+        const colId = resetChecklistBtn.dataset.resetChecklist;
+        const walletId = getActiveWallet().id;
+        let changed = 0;
+        state.airdrops.forEach(a => {
+          if (a.walletId === walletId && a.columnId === colId && Array.isArray(a.subRows)) {
+            a.subRows.forEach(sub => {
+              if (Array.isArray(sub.statuses)) {
+                sub.statuses = sub.statuses.map(st => {
+                  const obj = toChecklistItem(st);
+                  if (obj.checked) changed++;
+                  return { ...obj, checked: false, resetAt: null };
+                });
+              }
+            });
+          }
+        });
+        saveState();
+        render();
+        showToast(changed > 0 ? `Checklist di-reset (${changed} item)` : 'Semua checklist sudah kosong', 'info');
+        return;
+      }
+
+      const addAirdropColBtn = e.target.closest('[data-add-airdrop-col]');
+      if (addAirdropColBtn) {
+        const colId = addAirdropColBtn.dataset.addAirdropCol;
+        const newId = uid('air');
+        const subId = uid('sub');
+        state.airdrops.unshift({
+          id: newId,
+          walletId: getActiveWallet().id,
+          columnId: colId,
+          expanded: false,
+          activeSubId: subId,
+          subRows: [{
+            id: subId,
+            label: 'Sesi 1',
+            names: [''],
+            descriptions: [''],
+            types: [''],
+            statuses: [{ checked: false, label: '' }],
+            links: ['']
+          }]
+        });
+        saveState();
+        render();
+        const firstInput = document.querySelector(`[data-row-edit="${newId}:names:0"]`);
+        if (firstInput) firstInput.focus({ preventScroll: true });
+        showToast('Baris kosong ditambahkan', 'info');
+        return;
+      }
+
+      const moveRowUpBtn = e.target.closest('[data-move-row-up]');
+      if (moveRowUpBtn) {
+        const id = moveRowUpBtn.dataset.moveRowUp;
+        const visibleRows = Array.from(document.querySelectorAll('tr[data-airdrop-id]')).map(r => r.dataset.airdropId);
+        const pos = visibleRows.indexOf(id);
+        if (pos > 0) {
+          const prevId = visibleRows[pos - 1];
+          const idxA = state.airdrops.findIndex(a => a.id === id);
+          const idxB = state.airdrops.findIndex(a => a.id === prevId);
+          if (idxA >= 0 && idxB >= 0) {
+            [state.airdrops[idxA], state.airdrops[idxB]] = [state.airdrops[idxB], state.airdrops[idxA]];
+            saveState();
+            render();
+          }
+        }
+        return;
+      }
+
+      const moveRowDownBtn = e.target.closest('[data-move-row-down]');
+      if (moveRowDownBtn) {
+        const id = moveRowDownBtn.dataset.moveRowDown;
+        const visibleRows = Array.from(document.querySelectorAll('tr[data-airdrop-id]')).map(r => r.dataset.airdropId);
+        const pos = visibleRows.indexOf(id);
+        if (pos >= 0 && pos < visibleRows.length - 1) {
+          const nextId = visibleRows[pos + 1];
+          const idxA = state.airdrops.findIndex(a => a.id === id);
+          const idxB = state.airdrops.findIndex(a => a.id === nextId);
+          if (idxA >= 0 && idxB >= 0) {
+            [state.airdrops[idxA], state.airdrops[idxB]] = [state.airdrops[idxB], state.airdrops[idxA]];
+            saveState();
+            render();
+          }
+        }
+        return;
+      }
+
+      const deleteAirdropBtn = e.target.closest('[data-delete-airdrop]');
+      if (deleteAirdropBtn) {
+        const item = state.airdrops.find(a => a.id === deleteAirdropBtn.dataset.deleteAirdrop);
+        if (item) {
+          const label = getPrimaryName(item);
+          askConfirm('Hapus Airdrop', `Hapus "${label}" dari wallet ini?`, 'Hapus', () => {
+            state.airdrops = state.airdrops.filter(a => a.id !== item.id);
+            saveState();
+            render();
+            showToast(`"${label}" dihapus`);
+          });
+        }
+      }
+    });
+
+    // Inline Edits (Row Sub-items, Links, Section Column Names, Move Dropdown)
+    document.addEventListener('change', (e) => {
+      // 0. Toggle column visibility checkbox
+      const visChk = e.target.closest('[data-toggle-field-vis]');
+      if (visChk) {
+        const key = visChk.dataset.toggleFieldVis;
+        if (!state.hiddenFields) state.hiddenFields = {};
+        state.hiddenFields[key] = !visChk.checked;
+        saveState();
+        render();
+        return;
+      }
+
+      // 1. Move airdrop to another section column
+      const moveSelect = e.target.closest('[data-move-airdrop]');
+      if (moveSelect && moveSelect.value) {
+        const airdropId = moveSelect.dataset.moveAirdrop;
+        const targetColId = moveSelect.value;
+        const item = state.airdrops.find(a => a.id === airdropId);
+        const targetCol = state.columns.find(c => c.id === targetColId);
+        if (item && targetCol) {
+          item.columnId = targetColId;
+          saveState();
+          render();
+          showToast(`"${getPrimaryName(item)}" dipindah ke ${targetCol.name}`, 'info');
+        }
+        return;
+      }
+
+      // 2. Inline row multi-column edit (targets active sub-row)
+      if (e.target.matches('input.cell-input[data-max-w]')) syncInputWidth(e.target);
+      const rowEdit = e.target.closest('[data-row-edit]');
+      if (rowEdit) {
+        const [itemId, fieldKey, idxStr] = rowEdit.dataset.rowEdit.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub) {
+          if (!Array.isArray(sub[fieldKey])) sub[fieldKey] = [];
+          sub[fieldKey][idx] = rowEdit.value;
+          if (fieldKey === 'links') {
+            editingLinks.delete(`${itemId}:${idx}`);
+          }
+          saveState();
+          if (rowEdit.tagName === 'SELECT' || fieldKey === 'links') render();
+          showToast('Perubahan disimpan', 'info');
+        }
+        return;
+      }
+
+      // 2b. Sub-row label edit
+      const timerVal = e.target.closest('[data-status-timer-val]');
+      if (timerVal) {
+        const [itemId, idxStr] = timerVal.dataset.statusTimerVal.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub && Array.isArray(sub.statuses)) {
+          const obj = toChecklistItem(sub.statuses[idx]);
+          const rawStr = timerVal.value.trim();
+          const parsed = Number(rawStr);
+          if (rawStr !== '' && Number.isFinite(parsed)) {
+            obj.timerValue = obj.timerMode === 'utc' ? Math.min(23, Math.max(0, Math.floor(parsed))) : Math.max(0.01, parsed);
+            if (obj.checked && obj.timerMode !== 'none') {
+              obj.resetAt = computeResetAt(obj.timerMode, obj.timerValue);
+            }
+            sub.statuses[idx] = obj;
+            saveState();
+          }
+        }
+        return;
+      }
+
+      const subLabel = e.target.closest('[data-sub-label]');
+      if (subLabel) {
+        const [itemId, subId] = subLabel.dataset.subLabel.split(':');
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = item && (item.subRows || []).find(sr => sr.id === subId);
+        if (sub) {
+          sub.label = subLabel.value.trim() || sub.label;
+          saveState();
+        }
+        return;
+      }
+
+      // 3. Inline link edit
+      const linkInput = e.target.closest('[data-link-edit]');
+      if (linkInput) {
+        const item = state.airdrops.find(a => a.id === linkInput.dataset.linkEdit);
+        if (item) {
+          item.link = linkInput.value.trim();
+          saveState();
+          render();
+          showToast('Link diperbarui', 'info');
+        }
+        return;
+      }
+
+      // 4. Inline rename section column (Utama, Arsip, Kustom)
+      const renameColInput = e.target.closest('[data-inline-rename-col]');
+      if (renameColInput) {
+        const col = state.columns.find(c => c.id === renameColInput.dataset.inlineRenameCol);
+        const newName = renameColInput.value.trim();
+        if (col) {
+          if (newName) {
+            col.name = newName;
+            saveState();
+            render();
+            showToast(`Kolom diubah menjadi "${newName}"`);
+          } else {
+            renameColInput.value = col.name;
+          }
+        }
+        return;
+      }
+
+      // 5. Status checklist toggle (starts/clears timer & updates UI in-place)
+      const statusCheck = e.target.closest('[data-status-check]');
+      if (statusCheck) {
+        const [itemId, idxStr] = statusCheck.dataset.statusCheck.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub) {
+          if (!Array.isArray(sub.statuses)) sub.statuses = [{ checked: false, label: '', timerMode: 'none', timerValue: 1, resetAt: null }];
+          const obj = toChecklistItem(sub.statuses[idx]);
+          obj.checked = statusCheck.checked;
+          obj.resetAt = (obj.checked && obj.timerMode !== 'none') ? computeResetAt(obj.timerMode, obj.timerValue) : null;
+          sub.statuses[idx] = obj;
+          saveState();
+          const labelInput = document.querySelector(`[data-status-label="${itemId}:${idx}"]`);
+          if (labelInput) {
+            labelInput.classList.toggle('line-through', obj.checked);
+            labelInput.classList.toggle('text-slate-400', obj.checked);
+            labelInput.classList.toggle('text-slate-700', !obj.checked);
+          }
+          const cdEl = document.querySelector(`[data-timer-countdown="${itemId}:${idx}"]`);
+          if (cdEl) {
+            if (obj.checked && obj.resetAt) {
+              cdEl.textContent = formatRemaining(obj.resetAt - Date.now());
+              cdEl.classList.remove('hidden');
+              cdEl.classList.add('inline-flex');
+            } else {
+              cdEl.textContent = '';
+              cdEl.classList.add('hidden');
+              cdEl.classList.remove('inline-flex');
+            }
+          }
+        }
+        return;
+      }
+
+      // 5b. Status timer mode change (Manual / Hours / Day / At UTC)
+      const timerModeSel = e.target.closest('[data-status-timer-mode]');
+      if (timerModeSel) {
+        const [itemId, idxStr] = timerModeSel.dataset.statusTimerMode.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub && Array.isArray(sub.statuses)) {
+          const obj = toChecklistItem(sub.statuses[idx]);
+          obj.timerMode = timerModeSel.value;
+          if (obj.timerMode === 'utc' && (obj.timerValue < 0 || obj.timerValue > 23)) obj.timerValue = 0;
+          if ((obj.timerMode === 'hours' || obj.timerMode === 'days') && obj.timerValue <= 0) obj.timerValue = 1;
+          obj.resetAt = (obj.checked && obj.timerMode !== 'none') ? computeResetAt(obj.timerMode, obj.timerValue) : null;
+          sub.statuses[idx] = obj;
+          saveState();
+          render();
+        }
+        return;
+      }
+
+      // 5c. Status timer numeric value change
+      const timerValInput = e.target.closest('[data-status-timer-val]');
+      if (timerValInput) {
+        const [itemId, idxStr] = timerValInput.dataset.statusTimerVal.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub && Array.isArray(sub.statuses)) {
+          const obj = toChecklistItem(sub.statuses[idx]);
+          const parsed = Number(timerValInput.value);
+          obj.timerValue = Number.isFinite(parsed) ? parsed : (obj.timerMode === 'utc' ? 0 : 1);
+          if (obj.checked && obj.timerMode !== 'none') {
+            obj.resetAt = computeResetAt(obj.timerMode, obj.timerValue);
+          }
+          sub.statuses[idx] = obj;
+          saveState();
+          const cdEl = document.querySelector(`[data-timer-countdown="${itemId}:${idx}"]`);
+          if (cdEl && obj.checked && obj.resetAt) {
+            cdEl.textContent = formatRemaining(obj.resetAt - Date.now());
+          }
+        }
+        return;
+      }
+
+      // 6. Status checklist label edit
+      const statusLabel = e.target.closest('[data-status-label]');
+      if (statusLabel) {
+        const [itemId, idxStr] = statusLabel.dataset.statusLabel.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub) {
+          if (!Array.isArray(sub.statuses)) sub.statuses = [{ checked: false, label: '' }];
+          const obj = toChecklistItem(sub.statuses[idx]);
+          obj.label = statusLabel.value;
+          sub.statuses[idx] = obj;
+          saveState();
+        }
+      }
+    });
+
+    // Persist inline text edits immediately without re-rendering
+    document.addEventListener('input', (e) => {
+      if (e.target.matches('input.cell-input[data-max-w]')) syncInputWidth(e.target);
+      const rowEdit = e.target.closest('[data-row-edit]');
+      if (rowEdit) {
+        const [itemId, fieldKey, idxStr] = rowEdit.dataset.rowEdit.split(':');
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub) {
+          if (!Array.isArray(sub[fieldKey])) sub[fieldKey] = [];
+          sub[fieldKey][Number(idxStr)] = rowEdit.value;
+          saveState();
+          if (fieldKey === 'types') updateFilterTypeOptions();
+        }
+        return;
+      }
+      const statusLabel = e.target.closest('[data-status-label]');
+      if (statusLabel) {
+        const [itemId, idxStr] = statusLabel.dataset.statusLabel.split(':');
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub && Array.isArray(sub.statuses)) {
+          const obj = toChecklistItem(sub.statuses[Number(idxStr)]);
+          obj.label = statusLabel.value;
+          sub.statuses[Number(idxStr)] = obj;
+          saveState();
+        }
+        return;
+      }
+      const timerVal = e.target.closest('[data-status-timer-val]');
+      if (timerVal) {
+        const [itemId, idxStr] = timerVal.dataset.statusTimerVal.split(':');
+        const idx = Number(idxStr);
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = getActiveSubRow(item);
+        if (sub && Array.isArray(sub.statuses)) {
+          const obj = toChecklistItem(sub.statuses[idx]);
+          const rawStr = timerVal.value.trim();
+          const parsed = Number(rawStr);
+          if (rawStr !== '' && Number.isFinite(parsed)) {
+            obj.timerValue = obj.timerMode === 'utc' ? Math.min(23, Math.max(0, Math.floor(parsed))) : Math.max(0.01, parsed);
+            if (obj.checked && obj.timerMode !== 'none') {
+              obj.resetAt = computeResetAt(obj.timerMode, obj.timerValue);
+            }
+            sub.statuses[idx] = obj;
+            saveState();
+          }
+        }
+        return;
+      }
+
+      const subLabel = e.target.closest('[data-sub-label]');
+      if (subLabel) {
+        const [itemId, subId] = subLabel.dataset.subLabel.split(':');
+        const item = state.airdrops.find(a => a.id === itemId);
+        const sub = item && (item.subRows || []).find(sr => sr.id === subId);
+        if (sub) {
+          sub.label = subLabel.value;
+          saveState();
+        }
+      }
+    });
+
+    // Save inline text inputs on Enter key & close popovers/modals on Escape
+    document.addEventListener('focusout', (e) => {
+      const linkInp = e.target.closest('[data-link-mode-input]');
+      if (linkInp) {
+        const key = linkInp.dataset.linkModeInput;
+        if (editingLinks.has(key) && linkInp.value.trim()) {
+          editingLinks.delete(key);
+          render();
+        }
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.matches('.cell-input')) {
+        e.target.blur();
+      } else if (e.key === 'Escape') {
+        if (colMenuOpen) {
+          colMenuOpen = false;
+          render();
+        }
+        ['modalWallet', 'modalColumn', 'modalLink', 'modalConfirm'].forEach(closeModal);
+      }
+    });
+
+    function clearRowDropIndicators() {
+      document.querySelectorAll('.row-drop-before, .row-drop-after').forEach(el => {
+        el.classList.remove('row-drop-before', 'row-drop-after');
+      });
+    }
+
+    // Drag and Drop: Reorder Rows & Move Between Column Tabs
+    document.addEventListener('dragstart', (e) => {
+      const row = e.target.closest('tr[data-airdrop-id]');
+      if (!row) return;
+      if ((e.target && e.target.closest('input, select, button, a')) || (document.activeElement && document.activeElement.matches('input, select'))) {
+        e.preventDefault();
+        return;
+      }
+      draggedAirdropId = row.dataset.airdropId;
+      row.classList.add('dragging-row');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', draggedAirdropId);
+    });
+
+    document.addEventListener('dragend', () => {
+      draggedAirdropId = null;
+      document.querySelectorAll('.dragging-row').forEach(el => el.classList.remove('dragging-row'));
+      document.querySelectorAll('.drag-over-target').forEach(el => el.classList.remove('drag-over-target'));
+      clearRowDropIndicators();
+    });
+
+    document.addEventListener('dragover', (e) => {
+      if (!draggedAirdropId) return;
+      const targetRow = e.target.closest('tr[data-airdrop-id]');
+      if (targetRow && targetRow.dataset.airdropId !== draggedAirdropId) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        clearRowDropIndicators();
+        const rect = targetRow.getBoundingClientRect();
+        const isAfter = (e.clientY - rect.top) > rect.height / 2;
+        targetRow.classList.add(isAfter ? 'row-drop-after' : 'row-drop-before');
+        return;
+      }
+      const targetCol = e.target.closest('[data-drop-col]');
+      if (targetCol) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        clearRowDropIndicators();
+        targetCol.classList.add('drag-over-target');
+      }
+    });
+
+    document.addEventListener('dragleave', (e) => {
+      const targetRow = e.target.closest('tr[data-airdrop-id]');
+      if (targetRow && !targetRow.contains(e.relatedTarget)) {
+        targetRow.classList.remove('row-drop-before', 'row-drop-after');
+      }
+      const targetCol = e.target.closest('[data-drop-col]');
+      if (targetCol && !targetCol.contains(e.relatedTarget)) {
+        targetCol.classList.remove('drag-over-target');
+      }
+    });
+
+    document.addEventListener('drop', (e) => {
+      if (!draggedAirdropId) return;
+      const targetRow = e.target.closest('tr[data-airdrop-id]');
+      if (targetRow && targetRow.dataset.airdropId !== draggedAirdropId) {
+        e.preventDefault();
+        const rect = targetRow.getBoundingClientRect();
+        const isAfter = (e.clientY - rect.top) > rect.height / 2;
+        clearRowDropIndicators();
+        const fromIdx = state.airdrops.findIndex(a => a.id === draggedAirdropId);
+        const targetId = targetRow.dataset.airdropId;
+        if (fromIdx >= 0) {
+          const [movedItem] = state.airdrops.splice(fromIdx, 1);
+          const toIdx = state.airdrops.findIndex(a => a.id === targetId);
+          if (toIdx >= 0) {
+            movedItem.columnId = state.airdrops[toIdx].columnId;
+            state.airdrops.splice(isAfter ? toIdx + 1 : toIdx, 0, movedItem);
+            saveState();
+            render();
+            showToast('Urutan baris diperbarui', 'info');
+          }
+        }
+        return;
+      }
+
+      const target = e.target.closest('[data-drop-col]');
+      if (!target) return;
+      e.preventDefault();
+      target.classList.remove('drag-over-target');
+      const targetColId = target.dataset.dropCol;
+      const item = state.airdrops.find(a => a.id === draggedAirdropId);
+      const targetCol = state.columns.find(c => c.id === targetColId);
+      if (item && targetCol && item.columnId !== targetColId) {
+        item.columnId = targetColId;
+        saveState();
+        render();
+        showToast(`"${getPrimaryName(item)}" dipindah ke ${targetCol.name}`, 'info');
+      }
+    });
+
+    // Wallet Header Buttons
+    document.getElementById('btnAddWallet').addEventListener('click', () => {
+      document.getElementById('modalWalletTitle').textContent = 'Tambah Wallet Baru';
+      document.getElementById('walletIdInput').value = '';
+      document.getElementById('walletNameInput').value = '';
+      document.getElementById('walletAddressInput').value = '';
+      openModal('modalWallet');
+    });
+
+    document.getElementById('btnEditWallet').addEventListener('click', () => {
+      const w = getActiveWallet();
+      if (!w) return;
+      document.getElementById('modalWalletTitle').textContent = 'Edit Wallet';
+      document.getElementById('walletIdInput').value = w.id;
+      document.getElementById('walletNameInput').value = w.name;
+      document.getElementById('walletAddressInput').value = w.address || '';
+      openModal('modalWallet');
+    });
+
+    document.getElementById('btnDeleteWallet').addEventListener('click', () => {
+      if (state.wallets.length <= 1) return;
+      const w = getActiveWallet();
+      const count = state.airdrops.filter(a => a.walletId === w.id).length;
+      askConfirm(
+        'Hapus Wallet',
+        `Yakin ingin menghapus wallet "${w.name}" beserta ${count} airdrop di dalamnya?`,
+        'Hapus Wallet',
+        () => {
+          state.airdrops = state.airdrops.filter(a => a.walletId !== w.id);
+          state.wallets = state.wallets.filter(x => x.id !== w.id);
+          state.activeWalletId = state.wallets[0].id;
+          saveState();
+          render();
+          showToast(`Wallet "${w.name}" dihapus`);
+        }
+      );
+    });
+
+    document.getElementById('btnCopyAddress').addEventListener('click', () => {
+      const w = getActiveWallet();
+      if (!w || !w.address) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(w.address).then(() => showToast('Alamat wallet disalin')).catch(() => fallbackCopy(w.address));
+      } else {
+        fallbackCopy(w.address);
+      }
+    });
+
+    function fallbackCopy(text, msg = 'Alamat wallet disalin') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(msg); } catch (e) {}
+      ta.remove();
+    }
+
+    document.getElementById('formWallet').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('walletIdInput').value;
+      const name = document.getElementById('walletNameInput').value.trim();
+      const address = document.getElementById('walletAddressInput').value.trim();
+      if (!name) return;
+
+      if (id) {
+        const w = state.wallets.find(x => x.id === id);
+        if (w) {
+          w.name = name;
+          w.address = address;
+          showToast('Wallet diperbarui');
+        }
+      } else {
+        const newWallet = { id: uid('w'), name, address };
+        state.wallets.push(newWallet);
+        state.activeWalletId = newWallet.id;
+        showToast(`Wallet "${name}" ditambahkan`);
+      }
+      saveState();
+      closeModal('modalWallet');
+      render();
+    });
+
+    // Column Form
+
+    document.getElementById('formColumn').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('columnIdInput').value;
+      const name = document.getElementById('columnNameInput').value.trim();
+      const kind = document.getElementById('columnKindInput').value;
+      if (!name) return;
+
+      if (id) {
+        const col = state.columns.find(c => c.id === id);
+        if (col) {
+          col.name = name;
+          if (!col.isDefault) col.kind = kind;
+          showToast('Nama kolom diperbarui');
+        }
+      } else {
+        const newCol = { id: uid('col'), name, kind, isDefault: false, collapsed: false };
+        state.columns.push(newCol);
+        state.activeColumnId = newCol.id;
+        showToast(`Kolom "${name}" ditambahkan`);
+      }
+      saveState();
+      closeModal('modalColumn');
+      render();
+    });
+
+    // Right-click on single-link icon toggles Open <-> Copy mode
+    document.addEventListener('contextmenu', (e) => {
+      const singleLinkEl = e.target.closest('[data-single-link]');
+      if (!singleLinkEl) return;
+      e.preventDefault();
+      const [itemId, idxStr] = singleLinkEl.dataset.singleLink.split(':');
+      const idx = Number(idxStr);
+      const item = state.airdrops.find(a => a.id === itemId);
+      const sub = getActiveSubRow(item);
+      if (!sub) return;
+      if (!state.linkModes) state.linkModes = {};
+      const modeKey = getLinkModeKey(item.id, sub.id, idx);
+      const nextMode = state.linkModes[modeKey] === 'copy' ? 'open' : 'copy';
+      state.linkModes[modeKey] = nextMode;
+      saveState();
+      render();
+      showToast(nextMode === 'copy' ? 'Ikon Link: Mode Salin' : 'Ikon Link: Mode Buka Web', 'info');
+    });
+
+    // Link Edit Modal (Shift + Left Click)
+    function openLinkModal(itemId, idx) {
+      const item = state.airdrops.find(a => a.id === itemId);
+      const sub = getActiveSubRow(item);
+      if (!sub) return;
+      const modeKey = getLinkModeKey(item.id, sub.id, idx);
+      document.getElementById('linkModalTargetInput').value = `${itemId}:${idx}`;
+      document.getElementById('linkModalUrlInput').value = (sub.links && sub.links[idx]) || '';
+      document.getElementById('linkModalModeInput').value = (state.linkModes && state.linkModes[modeKey]) === 'copy' ? 'copy' : 'open';
+      openModal('modalLink');
+      const inp = document.getElementById('linkModalUrlInput');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    }
+
+    document.getElementById('formLink').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const [itemId, idxStr] = document.getElementById('linkModalTargetInput').value.split(':');
+      const idx = Number(idxStr);
+      const item = state.airdrops.find(a => a.id === itemId);
+      const sub = getActiveSubRow(item);
+      if (!sub) return;
+      if (!Array.isArray(sub.links)) sub.links = [''];
+      sub.links[idx] = document.getElementById('linkModalUrlInput').value.trim();
+      if (!state.linkModes) state.linkModes = {};
+      state.linkModes[getLinkModeKey(item.id, sub.id, idx)] = document.getElementById('linkModalModeInput').value;
+      saveState(true);
+      closeModal('modalLink');
+      render();
+      showToast('Link diperbarui');
+    });
+
+    document.getElementById('btnLinkModalDelete').addEventListener('click', () => {
+      const [itemId, idxStr] = document.getElementById('linkModalTargetInput').value.split(':');
+      const idx = Number(idxStr);
+      const item = state.airdrops.find(a => a.id === itemId);
+      const sub = getActiveSubRow(item);
+      if (!sub || !Array.isArray(sub.links)) return;
+      if (sub.links.length > 1) {
+        sub.links.splice(idx, 1);
+        reindexLinkModesAfterDelete(item.id, sub.id, idx, sub.links.length);
+      } else {
+        sub.links[0] = '';
+      }
+      saveState(true);
+      closeModal('modalLink');
+      render();
+      showToast('Link dihapus', 'info');
+    });
+
+    // Confirm Modal
+    document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+      confirmCallback = null;
+      closeModal('modalConfirm');
+    });
+
+    document.getElementById('btnConfirmOk').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') {
+        confirmCallback();
+      }
+      confirmCallback = null;
+      closeModal('modalConfirm');
+    });
+
+    // Search & Filters
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      render();
+    });
+
+    document.getElementById('filterType').addEventListener('change', (e) => {
+      filterType = e.target.value;
+      render();
+    });
+
+
+
+    // Export / Import / Reset
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `manajemen-airdrop-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Data diekspor ke JSON');
+    });
+
+    document.getElementById('inputImportJson').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.wallets) && Array.isArray(parsed.columns) && Array.isArray(parsed.airdrops)) {
+            state = normalizeState(parsed);
+            saveState();
+            render();
+            showToast('Data berhasil diimpor');
+          } else {
+            showToast('Format JSON tidak valid', 'error');
+          }
+        } catch (err) {
+          showToast('Gagal membaca file JSON', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btnResetDemo').addEventListener('click', () => {
+      askConfirm('Reset Data Demo', 'Kembalikan seluruh wallet, kolom, dan daftar airdrop ke data contoh awal?', 'Reset', () => {
+        state = getDefaultState();
+        saveState();
+        render();
+        showToast('Data contoh dikembalikan', 'info');
+      });
+    });
+
+    // Auto-scroll overflowing text smoothly (ping-pong) on hover without abrupt snaps
+    const activeMarquees = new WeakMap();
+
+    function stopMarquee(input, immediate = false) {
+      const rafId = activeMarquees.get(input);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        activeMarquees.delete(input);
+      }
+      if (immediate || document.activeElement === input || input.scrollLeft <= 1) {
+        input.classList.remove('is-marquee');
+        if (document.activeElement !== input) input.scrollLeft = 0;
+        return;
+      }
+      // Smoothly glide back to start when mouse leaves
+      let pos = input.scrollLeft;
+      let lastTs = performance.now();
+      function glideBack(ts) {
+        if (!document.body.contains(input) || document.activeElement === input || activeMarquees.has(input)) {
+          return;
+        }
+        const dt = (ts - lastTs) / 1000;
+        lastTs = ts;
+        pos = Math.max(0, pos - 120 * dt);
+        input.scrollLeft = pos;
+        if (pos > 0) {
+          requestAnimationFrame(glideBack);
+        } else {
+          input.classList.remove('is-marquee');
+        }
+      }
+      requestAnimationFrame(glideBack);
+    }
+
+    document.addEventListener('mouseover', (e) => {
+      const pill = e.target.closest('.sub-pill');
+      if (!pill) return;
+      const input = pill.querySelector('input.cell-input');
+      if (!input || document.activeElement === input || activeMarquees.has(input)) return;
+      const maxScroll = input.scrollWidth - input.clientWidth;
+      if (maxScroll <= 2) return;
+
+      input.classList.add('is-marquee');
+      let pos = input.scrollLeft || 0;
+      let dir = 1; // 1 = forward, -1 = backward
+      let pauseUntil = performance.now() + 300;
+      let lastTs = performance.now();
+
+      function step(ts) {
+        if (!document.body.contains(input) || document.activeElement === input) {
+          stopMarquee(input, true);
+          return;
+        }
+        const dt = Math.min((ts - lastTs) / 1000, 0.1);
+        lastTs = ts;
+        if (ts >= pauseUntil) {
+          pos += dir * 38 * dt;
+          if (dir === 1 && pos >= maxScroll) {
+            pos = maxScroll;
+            dir = -1;
+            pauseUntil = ts + 900;
+          } else if (dir === -1 && pos <= 0) {
+            pos = 0;
+            dir = 1;
+            pauseUntil = ts + 700;
+          }
+          input.scrollLeft = pos;
+        }
+        activeMarquees.set(input, requestAnimationFrame(step));
+      }
+      activeMarquees.set(input, requestAnimationFrame(step));
+    });
+
+    document.addEventListener('mouseout', (e) => {
+      const pill = e.target.closest('.sub-pill');
+      if (!pill || pill.contains(e.relatedTarget)) return;
+      const input = pill.querySelector('input.cell-input');
+      if (input) stopMarquee(input);
+    });
+
+    document.addEventListener('focusin', (e) => {
+      if (e.target.matches('input.cell-input')) {
+        stopMarquee(e.target, true);
+      }
+    });
+
+    function tickChecklistTimers() {
+      const hasAnyTimer = state.airdrops.some(item =>
+        (item.subRows || []).some(sub =>
+          (sub.statuses || []).some(st => st && st.checked && st.resetAt)
+        )
+      );
+      if (!hasAnyTimer) return;
+      const now = Date.now();
+      let didExpire = false;
+      state.airdrops.forEach(item => {
+        const activeSub = getActiveSubRow(item);
+        (item.subRows || []).forEach(sub => {
+          (sub.statuses || []).forEach((st, idx) => {
+            if (!st || typeof st !== 'object') return;
+            if (st.checked && st.resetAt) {
+              const rem = st.resetAt - now;
+              const isVisible = activeSub && sub.id === activeSub.id;
+              if (rem <= 0) {
+                st.checked = false;
+                st.resetAt = null;
+                didExpire = true;
+                if (isVisible) {
+                  const chk = document.querySelector(`[data-status-check="${item.id}:${idx}"]`);
+                  if (chk) chk.checked = false;
+                  const lbl = document.querySelector(`[data-status-label="${item.id}:${idx}"]`);
+                  if (lbl) {
+                    lbl.classList.remove('line-through', 'text-slate-400');
+                    lbl.classList.add('text-slate-700');
+                  }
+                  const cd = document.querySelector(`[data-timer-countdown="${item.id}:${idx}"]`);
+                  if (cd) {
+                    cd.textContent = '';
+                    cd.classList.add('hidden');
+                    cd.classList.remove('inline-flex');
+                  }
+                }
+              } else if (isVisible) {
+                const cd = document.querySelector(`[data-timer-countdown="${item.id}:${idx}"]`);
+                if (cd) {
+                  cd.textContent = formatRemaining(rem);
+                  if (cd.classList.contains('hidden')) {
+                    cd.classList.remove('hidden');
+                    cd.classList.add('inline-flex');
+                  }
+                }
+              }
+            }
+          });
+        });
+      });
+      if (didExpire) saveState();
+    }
+
+    // Initial async load from IndexedDB & render
+    (async function initApp() {
+      state = await loadStateFromIDB();
+      if (window.lucide) window.lucide.createIcons();
+      tickChecklistTimers();
+      render();
+      setInterval(tickChecklistTimers, 1000);
+    })();
+  </script>
+</body>
+</html>
